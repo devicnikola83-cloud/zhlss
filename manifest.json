@@ -1,0 +1,16 @@
+{
+  "name": "Kr1ptx",
+  "short_name": "Kr1ptx",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#050505",
+  "theme_color": "#050505",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "https://i.ibb.co/mFczmbDn/Icon.jpg",
+      "type": "image/jpeg",
+      "sizes": "512x512"
+    }
+  ]
+}

@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <meta name="theme-color" content="#050505" />
+    <link rel="manifest" href="manifest.json" />
+
+    <link rel="icon" href="https://i.ibb.co/mFczmbDn/Icon.jpg" />
+    <link rel="apple-touch-icon" href="https://i.ibb.co/mFczmbDn/Icon.jpg" />
+
+    <title>kr1ptx | Central Access</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@solana/web3.js@latest/lib/index.iife.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              bgMain: "#050505",
+              cardBase: "#0A0A0A",
+              accentOrange: "#FF6B00",
+              accentGreen: "#10B981",
+              textMuted: "#888",
+              borderLight: "#222",
+              warnYellow: "#FFD600",
+              errorRed: "#FF3333",
+            },
+            fontFamily: { sans: ["Inter", "sans-serif"] },
+          },
+        },
+      };
+    </script>
+
+    <style>
+      body {
+        background-color: #050505;
+        color: #e5e5e5;
+        font-family: "Inter", sans-serif;
+        overflow: hidden;
+        height: 100vh;
+        width: 100vw;
+      }
+
+      #app-wrapper {
+        height: calc(100vh - 70px); /* Platz für Menü unten */
+        overflow-y: auto;
+        position: relative;
+        background-image: linear-gradient(
+            rgba(255, 255, 255, 0.03) 1px,
+            transparent 1px
+          ),
+          linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+        background-size: 50px 50px;
+      }
+
+      #tool-frame {
+        width: 100%;
+        height: 100%;
+        border: none;
+        background: #000;
+        display: none;
+      }
+
+      .bottom-nav {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        height: 70px;
+        background: #0a0a0a;
+        border-top: 1px solid #222;
+        display: flex;
+        justify-content: space-around;
+        align-items: center;
+        z-index: 1000;
+        padding-bottom: env(safe-area-inset-bottom);
+      }
+
+      .nav-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        color: #666;
+        font-size: 10px;
+        transition: 0.2s;
+        cursor: pointer;
+      }
+      .nav-btn:active {
+        transform: scale(0.95);
+      }
+      .nav-btn.active {
+        color: #ff6b00;
+      }
+      .nav-btn svg {
+        width: 24px;
+        height: 24px;
+        margin-bottom: 4px;
+        fill: currentColor;
+      }
+
+      .dojo-card {
+        background-color: #0a0a0a;
+        border: 1px solid #1f1f1f;
+        border-radius: 24px;
+        display: flex;
+        flex-direction: column;
+      }
+      .btn-accent {
+        background: #ff6b00;
+        color: black;
+        font-weight: 700;
+        transition: all 0.2s;
+      }
+      .btn-accent:hover {
+        background: #ff8533;
+      }
+      .modal-backdrop {
+        background: rgba(0, 0, 0, 0.95);
+        backdrop-filter: blur(10px);
+      }
+      .input-field {
+        width: 100%;
+        background: #111;
+        border: 1px solid #333;
+        padding: 12px;
+        border-radius: 8px;
+        color: white;
+        margin-bottom: 12px;
+      }
+      .input-field:focus {
+        border-color: #ff6b00;
+        outline: none;
+      }
+      .tab-btn {
+        flex: 1;
+        padding: 10px;
+        text-align: center;
+        cursor: pointer;
+        border-bottom: 2px solid #222;
+        color: #666;
+      }
+      .tab-btn.active {
+        border-bottom-color: #ff6b00;
+        color: white;
+        font-weight: bold;
+      }
+      .dash-link {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 16px;
+        border-radius: 12px;
+        background: #151515;
+        border: 1px solid #222;
+        cursor: pointer;
+      }
+      .loader {
+        border: 3px solid #333;
+        border-radius: 50%;
+        border-top: 3px solid #ff6b00;
+        width: 16px;
+        height: 16px;
+        animation: spin 1s linear infinite;
+        display: inline-block;
+      }
+      @keyframes spin {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app-wrapper">
+      <iframe id="tool-frame" src=""></iframe>
+
+      <div
+        id="native-content"
+        class="min-h-full flex flex-col items-center justify-center p-4"
+      >
+        <div
+          id="authSection"
+          class="fixed inset-0 flex items-center justify-center bg-[#050505] p-4 z-[9999]"
+        >
+          <div class="auth-container dojo-card p-8 w-full max-w-sm">
+            <div class="text-center mb-6">
+              <img
+                src="https://i.ibb.co/mFczmbDn/Icon.jpg"
+                class="w-16 h-16 rounded-full mx-auto mb-4 shadow-[0_0_20px_#FF6B00]"
+                alt="Logo"
+              />
+              <h1 class="text-2xl font-bold text-white">kr1ptx Access</h1>
+            </div>
+            <div class="flex mb-6">
+              <div
+                id="tabLogin"
+                onclick="switchAuth('login')"
+                class="tab-btn active"
+              >
+                Login
+              </div>
+              <div id="tabReg" onclick="switchAuth('reg')" class="tab-btn">
+                Register
+              </div>
+            </div>
+            <div id="formLogin">
+              <input
+                type="text"
+                id="lUser"
+                placeholder="Operator ID"
+                class="input-field"
+              />
+              <input
+                type="password"
+                id="lPass"
+                placeholder="Access Key"
+                class="input-field"
+              />
+              <button
+                onclick="Auth.login()"
+                class="w-full py-3 rounded-xl btn-accent mt-2"
+              >
+                LOGIN
+              </button>
+            </div>
+            <div id="formReg" class="hidden">
+              <input
+                type="text"
+                id="rUser"
+                placeholder="Wähle ID"
+                class="input-field"
+              />
+              <input
+                type="password"
+                id="rPass"
+                placeholder="Wähle Key"
+                class="input-field"
+              />
+              <button
+                onclick="Auth.register()"
+                class="w-full py-3 rounded-xl bg-white text-black font-bold mt-2"
+              >
+                ACCOUNT ERSTELLEN
+              </button>
+            </div>
+            <div
+              id="authStatus"
+              class="mt-4 text-center text-xs h-5 text-accentOrange"
+            ></div>
+          </div>
+        </div>
+
+        <div
+          id="mainContent"
+          class="hidden w-full max-w-7xl flex-col items-center"
+        >
+          <nav class="w-full flex justify-between items-center mb-8 pt-4 px-4">
+            <div class="flex items-center gap-3">
+              <img
+                src="https://i.ibb.co/mFczmbDn/Icon.jpg"
+                class="w-8 h-8 rounded-full shadow-[0_0_15px_#FF6B00]"
+              />
+              <span class="text-2xl font-bold tracking-tight text-white"
+                >kr1ptx</span
+              >
+            </div>
+            <div class="flex items-center gap-4">
+              <span
+                id="userBadge"
+                class="text-sm text-gray-400 font-mono border border-gray-800 px-3 py-1 rounded-full"
+                >User: ...</span
+              >
+              <button onclick="Auth.logout()" class="text-xs text-red-500">
+                LOGOUT
+              </button>
+            </div>
+          </nav>
+
+          <div id="pricingView" class="w-full flex flex-col items-center">
+            <header class="text-center max-w-3xl mb-8 px-4">
+              <h1 class="text-4xl font-bold mb-4 text-white">
+                Wähle deinen <span class="text-accentOrange">Access.</span>
+              </h1>
+            </header>
+            <main
+              class="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-4xl pb-20 px-4"
+            >
+              <div class="dojo-card p-6 border-gray-800">
+                <h3 class="text-xl font-semibold text-gray-300 mb-4">
+                  Basic (Free)
+                </h3>
+                <div class="mb-6">
+                  <span class="text-4xl font-bold text-white">0</span
+                  ><span class="text-xl text-gray-600 ml-1">SOL</span>
+                </div>
+                <ul
+                  class="space-y-3 mb-6 flex-grow text-sm text-gray-400 text-left"
+                >
+                  <li>✓ Community Chat</li>
+                  <li>✓ Trading Kalender</li>
+                  <li>✓ <b>Kr1ptx Oracle</b> (Neu)</li>
+                  <li>✓ <b>Kr1ptx Battle</b> (Neu)</li>
+                  <li class="opacity-30">✕ Stock Market Tools</li>
+                  <li class="opacity-30">✕ AI Analyse Modul</li>
+                </ul>
+                <button
+                  onclick="Dashboard.open('free')"
+                  class="w-full py-4 rounded-xl bg-[#151515] border border-[#333] text-white mt-auto"
+                >
+                  Free Access
+                </button>
+              </div>
+
+              <div
+                class="dojo-card p-6 bg-[#0D0D0D] border-accentOrange/30 relative"
+              >
+                <div
+                  class="absolute top-0 left-0 w-full h-1 bg-accentOrange shadow-[0_0_20px_#FF6B00]"
+                ></div>
+                <h3 class="text-xl font-semibold text-white mb-2">
+                  Premium Elite
+                </h3>
+                <div class="mb-4">
+                  <span class="text-4xl font-bold text-white" id="displayPrice"
+                    >...</span
+                  >
+                  SOL
+                </div>
+                <ul
+                  class="space-y-3 mb-6 flex-grow text-sm text-gray-300 text-left"
+                >
+                  <li>
+                    <span class="text-accentOrange">✓</span>
+                    <strong>Alle Module freigeschaltet</strong>
+                  </li>
+                  <li>
+                    <span class="text-accentOrange">✓</span> Stock & AI
+                    Real-Time Tools
+                  </li>
+                  <li>
+                    <span class="text-accentOrange">✓</span> Inkl. Oracle &
+                    Battle Access
+                  </li>
+                  <li>
+                    <span class="text-accentOrange">✓</span> Premium Support
+                    Channel
+                  </li>
+                </ul>
+                <button
+                  onclick="Payment.start()"
+                  class="w-full py-4 rounded-xl btn-accent font-bold uppercase mt-auto"
+                >
+                  Jetzt Freischalten
+                </button>
+              </div>
+            </main>
+          </div>
+
+          <div
+            id="premiumDashboardView"
+            class="hidden w-full max-w-4xl px-4 pb-24"
+          >
+            <div class="text-center mb-10">
+              <h2 class="text-3xl font-bold text-white">Welcome Operator.</h2>
+            </div>
+            <div
+              class="grid grid-cols-1 sm:grid-cols-2 gap-4"
+              id="premiumLinksGrid"
+            ></div>
+          </div>
+
+          <footer class="text-center mt-10 mb-20 text-xs text-gray-600">
+            KR1PTX SYSTEMS © 2026 |
+            <a href="#" onclick="UI.openModal('legalModal')">Haftung</a>
+          </footer>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-nav">
+      <div class="nav-btn" onclick="App.goHome()">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"
+          />
+        </svg>
+        <span>Zurück</span>
+      </div>
+
+      <div class="nav-btn active" onclick="App.goHome()" id="nav-home">
+        <svg viewBox="0 0 24 24">
+          <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" />
+        </svg>
+        <span>Home</span>
+      </div>
+
+      <div class="nav-btn" onclick="App.showCurrentTool()" id="nav-tool">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"
+          />
+        </svg>
+        <span>Active</span>
+      </div>
+    </div>
+
+    <div
+      id="paymentModal"
+      class="hidden fixed inset-0 z-50 flex items-center justify-center modal-backdrop p-4"
+    >
+      <div
+        class="bg-[#111] border border-[#222] rounded-2xl w-full max-w-sm p-6 text-center"
+      >
+        <button
+          onclick="UI.closeModal('paymentModal')"
+          class="absolute top-4 right-4 text-gray-500"
+        >
+          ✕
+        </button>
+        <h3 class="text-xl font-bold text-white mb-4">Zahlung</h3>
+        <div class="bg-[#1A1A1A] p-3 rounded mb-4">
+          <span id="modalPrice" class="text-xl font-bold text-accentOrange"
+            >... SOL</span
+          >
+        </div>
+        <div class="bg-white p-2 rounded mx-auto mb-4 w-fit">
+          <div id="qrcode"></div>
+        </div>
+        <div
+          onclick="Payment.copyAddress()"
+          class="mb-4 bg-[#1A1A1A] p-3 rounded cursor-pointer border border-[#333]"
+        >
+          <p
+            class="text-xs font-mono text-gray-300 break-all"
+            id="shortAddress"
+          >
+            ...
+          </p>
+          <div id="copyFeedback" class="text-green-500 text-xs opacity-0">
+            Kopiert!
+          </div>
+        </div>
+        <input
+          type="text"
+          id="txSignatureInput"
+          placeholder="TxID hier einfügen..."
+          class="w-full bg-black border border-gray-700 rounded p-3 text-white mb-2"
+        />
+        <button
+          onclick="Payment.verify()"
+          id="verifyBtn"
+          class="w-full py-3 rounded-xl btn-accent font-bold"
+        >
+          PRÜFEN
+        </button>
+        <div
+          id="verifyError"
+          class="hidden text-red-500 text-xs mt-2 text-left p-2 bg-red-900/20 rounded"
+        >
+          <span id="verifyErrorText"></span>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="legalModal"
+      class="hidden fixed inset-0 flex items-center justify-center modal-backdrop p-4 z-[100]"
+    >
+      <div
+        class="bg-[#0a0a0a] border border-red-900 rounded-2xl w-full max-w-lg p-6 relative text-center"
+      >
+        <h2 class="text-red-500 font-bold mb-4">RISIKOHINWEIS</h2>
+        <div
+          class="text-left text-xs text-gray-400 mb-6 max-h-[40vh] overflow-y-auto border border-[#333] p-2 rounded"
+        >
+          <p class="mb-2">
+            <strong>Keine Anlageberatung:</strong> Diese App dient nur der
+            Information.
+          </p>
+          <p class="mb-2">
+            <strong>Totalverlustrisiko:</strong> Krypto ist riskant. Handeln Sie
+            eigenverantwortlich.
+          </p>
+          <p>Ich akzeptiere, dass KR1PTX keine Haftung übernimmt.</p>
+        </div>
+        <div class="flex gap-2 mb-4 justify-center items-center">
+          <input
+            type="checkbox"
+            id="acceptTermsCheck"
+            class="w-5 h-5 accent-accentOrange"
+          />
+          <label for="acceptTermsCheck" class="text-xs text-white"
+            >Gelesen & Akzeptiert.</label
+          >
+        </div>
+        <button
+          onclick="Auth.acceptTerms()"
+          class="w-full py-3 rounded-xl btn-accent font-bold"
+        >
+          ZUGANG ERHALTEN
+        </button>
+      </div>
+    </div>
+
+    <div
+      id="instructionModal"
+      class="hidden fixed inset-0 z-50 flex items-center justify-center modal-backdrop p-4"
+    >
+      <div
+        class="bg-[#111] p-6 rounded-2xl w-full max-w-sm border border-[#222]"
+      >
+        <h3 class="text-white font-bold mb-2">Anleitung</h3>
+        <p class="text-gray-400 text-sm mb-4">
+          1. Sende SOL an die Wallet.<br />2. Kopiere die Signatur (TxID).<br />3.
+          Einfügen & Warten.
+        </p>
+        <button
+          onclick="Payment.showForm()"
+          class="w-full py-2 bg-white text-black font-bold rounded-lg"
+        >
+          Verstanden
+        </button>
+      </div>
+    </div>
+
+    <div
+      id="freeDashModal"
+      class="hidden fixed inset-0 z-50 flex items-center justify-center modal-backdrop p-4"
+    >
+      <div
+        class="bg-[#111] p-6 rounded-2xl w-full max-w-sm relative border border-[#222]"
+      >
+        <button
+          onclick="UI.closeModal('freeDashModal')"
+          class="absolute top-4 right-4 text-gray-500"
+        >
+          ✕
+        </button>
+        <h3 class="text-white font-bold mb-4 text-center">Free Dashboard</h3>
+        <div
+          id="freeLinksContainer"
+          class="space-y-2 max-h-[60vh] overflow-y-auto"
+        ></div>
+      </div>
+    </div>
+
+    <script type="module">
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+      import {
+        getFirestore,
+        doc,
+        getDoc,
+        setDoc,
+        updateDoc,
+      } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+      // CONFIG
+      const MERCHANT_WALLET = "XLCqDJUarJ6rzJjQKvm8W4AsrBNNimX8ZfKRjrCvbc9";
+      const HELIUS_KEY = "1939a96a-a62d-4287-b8ac-f463b430a30b";
+      const RPC_NODES = [
+        `https://mainnet.helius-rpc.com/?api-key=${HELIUS_KEY}`,
+        "https://rpc.ankr.com/solana",
+      ];
+      const firebaseConfig = {
+        apiKey: "AIzaSyBqy85IsGNenaRLBBrbc6ROgHBKfO9yynY",
+        authDomain: "solpaymentsystem.firebaseapp.com",
+        projectId: "solpaymentsystem",
+        storageBucket: "solpaymentsystem.firebasestorage.app",
+        messagingSenderId: "43751937486",
+        appId: "1:43751937486:web:8e6f9b089ec55fa0ff879f",
+      };
+      const app = initializeApp(firebaseConfig);
+      const db = getFirestore(app);
+
+      let minRequiredSol = 0;
+      let displaySol = "0.00";
+      let currentUser = null;
+
+      const LINKS = {
+        chat: {
+          name: "Community Uplink",
+          url: "https://kr1ptxcommunity.netlify.app",
+          color: "bg-pink-500",
+        },
+        carpediem: {
+          name: "Carpe Diem",
+          url: "https://kr1ptxcarpediem.netlify.app",
+          color: "bg-green-500",
+        },
+        calendar: {
+          name: "Kalender",
+          url: "https://kr1ptxcalender.netlify.app",
+          color: "bg-blue-500",
+        },
+        oracle: {
+          name: "Kr1ptx Oracle",
+          url: "https://kr1ptxoracle.netlify.app",
+          color: "bg-cyan-500",
+        },
+        battle: {
+          name: "Kr1ptx Battle",
+          url: "https://kr1ptxbattle.vercel.app",
+          color: "bg-indigo-500",
+        },
+        tracker: {
+          name: "Crypto Tracker",
+          url: "https://kr1ptxtracker.netlify.app",
+          color: "bg-orange-500",
+        },
+        analysis: {
+          name: "AI Analyse",
+          url: "https://kr1ptx.netlify.app",
+          color: "bg-red-500",
+        },
+        stock: {
+          name: "Stock Market",
+          url: "https://kr1ptxstock.netlify.app",
+          color: "bg-purple-500",
+        },
+      };
+
+      window.App = {
+        currentUrl: null,
+        openTool(url, navId = "nav-tool") {
+          if (!url) return;
+          // Auto-Login Logik (Sender)
+          let finalUrl = url;
+          if (currentUser) {
+            const separator = url.includes("?") ? "&" : "?";
+            finalUrl = `${url}${separator}kr1ptx_user=${currentUser}&kr1ptx_auth=true`;
+          }
+          document.getElementById("native-content").style.display = "none";
+          document.getElementById("tool-frame").style.display = "block";
+          document.getElementById("tool-frame").src = finalUrl;
+          this.currentUrl = finalUrl;
+          document
+            .querySelectorAll(".nav-btn")
+            .forEach((b) => b.classList.remove("active"));
+          if (document.getElementById(navId))
+            document.getElementById(navId).classList.add("active");
+          UI.closeModal("freeDashModal");
+        },
+        goHome() {
+          document.getElementById("tool-frame").style.display = "none";
+          document.getElementById("native-content").style.display = "flex";
+          document
+            .querySelectorAll(".nav-btn")
+            .forEach((b) => b.classList.remove("active"));
+          document.getElementById("nav-home").classList.add("active");
+        },
+        showCurrentTool() {
+          if (!this.currentUrl) return alert("Kein Tool geöffnet!");
+          document.getElementById("native-content").style.display = "none";
+          document.getElementById("tool-frame").style.display = "block";
+          document
+            .querySelectorAll(".nav-btn")
+            .forEach((b) => b.classList.remove("active"));
+          document.getElementById("nav-tool").classList.add("active");
+        },
+      };
+
+      async function initPrice() {
+        try {
+          const res = await fetch(
+            "https://api.binance.com/api/v3/ticker/price?symbol=SOLEUR"
+          );
+          const data = await res.json();
+          const solEur = parseFloat(data.price);
+          minRequiredSol = Math.ceil((29.99 / solEur) * 100) / 100;
+          displaySol = (minRequiredSol + 0.01).toFixed(2);
+          document.getElementById("displayPrice").innerText = displaySol;
+          document.getElementById("modalPrice").innerText = displaySol + " SOL";
+        } catch (e) {
+          minRequiredSol = 0.22;
+          displaySol = "0.24";
+          document.getElementById("displayPrice").innerText = "0.24";
+        }
+      }
+      initPrice();
+
+      window.switchAuth = (mode) => {
+        document
+          .getElementById("formLogin")
+          .classList.toggle("hidden", mode !== "login");
+        document
+          .getElementById("formReg")
+          .classList.toggle("hidden", mode !== "reg");
+        document.getElementById("tabLogin").className = `tab-btn ${
+          mode === "login" ? "active" : ""
+        }`;
+        document.getElementById("tabReg").className = `tab-btn ${
+          mode === "reg" ? "active" : ""
+        }`;
+      };
+
+      window.UI = {
+        openModal: (id) => {
+          document.getElementById(id).classList.remove("hidden");
+          document.getElementById(id).classList.add("flex");
+        },
+        closeModal: (id) => {
+          document.getElementById(id).classList.remove("flex");
+          document.getElementById(id).classList.add("hidden");
+        },
+        status: (msg) => {
+          document.getElementById("authStatus").innerText = msg;
+        },
+      };
+
+      window.Auth = {
+        async login() {
+          const u = document.getElementById("lUser").value.trim();
+          const p = document.getElementById("lPass").value.trim();
+          if (!u || !p) return UI.status("Daten fehlen.");
+          try {
+            const snap = await getDoc(doc(db, "users", u));
+            if (snap.exists() && snap.data().pass === p) {
+              currentUser = u;
+              if (snap.data().termsAccepted) {
+                Auth.showContent();
+              } else {
+                UI.openModal("legalModal");
+              }
+            } else {
+              UI.status("Falsche ID/Key.");
+            }
+          } catch (e) {
+            UI.status("Netzwerkfehler.");
+          }
+        },
+        async register() {
+          const u = document.getElementById("rUser").value.trim();
+          const p = document.getElementById("rPass").value.trim();
+          if (!u || !p) return UI.status("Daten fehlen.");
+          const ref = doc(db, "users", u);
+          const snap = await getDoc(ref);
+          if (snap.exists()) return UI.status("ID vergeben.");
+          await setDoc(ref, { pass: p, paid: false, termsAccepted: false });
+          currentUser = u;
+          UI.openModal("legalModal");
+        },
+        async acceptTerms() {
+          if (!document.getElementById("acceptTermsCheck").checked)
+            return alert("Bedingungen akzeptieren.");
+          await updateDoc(doc(db, "users", currentUser), {
+            termsAccepted: true,
+          });
+          UI.closeModal("legalModal");
+          Auth.showContent();
+        },
+        showContent() {
+          document.getElementById("authSection").classList.add("hidden");
+          document.getElementById("mainContent").classList.remove("hidden");
+          document.getElementById("mainContent").classList.add("flex");
+          document.getElementById("userBadge").innerText =
+            "Operator: " + currentUser;
+          getDoc(doc(db, "users", currentUser)).then((s) => {
+            if (s.data().paid) Dashboard.showPremium();
+          });
+        },
+        logout() {
+          location.reload();
+        },
+      };
+
+      window.Dashboard = {
+        open(type) {
+          if (type === "free") {
+            const c = document.getElementById("freeLinksContainer");
+            c.innerHTML = "";
+            [
+              LINKS.chat,
+              LINKS.carpediem,
+              LINKS.calendar,
+              LINKS.oracle,
+              LINKS.battle,
+            ].forEach((l) => c.appendChild(this.createLink(l)));
+            UI.openModal("freeDashModal");
+          }
+        },
+        showPremium() {
+          document.getElementById("pricingView").classList.add("hidden");
+          document
+            .getElementById("premiumDashboardView")
+            .classList.remove("hidden");
+          const c = document.getElementById("premiumLinksGrid");
+          c.innerHTML = "";
+          Object.values(LINKS).forEach((l) =>
+            c.appendChild(this.createLink(l))
+          );
+        },
+        createLink(tool) {
+          const div = document.createElement("div");
+          div.className = "dash-link group";
+          div.onclick = () => App.openTool(tool.url);
+          div.innerHTML = `<div class="w-8 h-8 rounded-full ${tool.color}/20 flex items-center justify-center"><div class="w-2 h-2 rounded-full ${tool.color}"></div></div><span class="font-medium text-gray-200">${tool.name}</span><span class="ml-auto text-xs text-gray-600 group-hover:text-white transition">OPEN &rarr;</span>`;
+          return div;
+        },
+      };
+
+      window.Payment = {
+        start() {
+          UI.openModal("instructionModal");
+        },
+        showForm() {
+          UI.closeModal("instructionModal");
+          document.getElementById("shortAddress").innerText = MERCHANT_WALLET;
+          document.getElementById("qrcode").innerHTML = "";
+          new QRCode(document.getElementById("qrcode"), {
+            text: MERCHANT_WALLET,
+            width: 140,
+            height: 140,
+          });
+          UI.openModal("paymentModal");
+        },
+        copyAddress() {
+          navigator.clipboard.writeText(MERCHANT_WALLET).then(() => {
+            document
+              .getElementById("copyFeedback")
+              .classList.remove("opacity-0");
+            setTimeout(
+              () =>
+                document
+                  .getElementById("copyFeedback")
+                  .classList.add("opacity-0"),
+              2000
+            );
+          });
+        },
+        async verify() {
+          const sig = document.getElementById("txSignatureInput").value.trim();
+          const btn = document.getElementById("verifyBtn");
+          const errBox = document.getElementById("verifyError");
+          if (sig.length < 64) return alert("Ungültig.");
+          errBox.classList.add("hidden");
+          btn.innerHTML = '<span class="loader"></span> Prüfe...';
+          btn.disabled = true;
+          try {
+            const sigRef = doc(db, "used_signatures", sig);
+            const sigSnap = await getDoc(sigRef);
+            if (sigSnap.exists()) throw new Error("ALREADY_USED");
+            let tx = null;
+            for (let node of RPC_NODES) {
+              try {
+                const conn = new solanaWeb3.Connection(node, "confirmed");
+                tx = await conn.getParsedTransaction(sig, {
+                  maxSupportedTransactionVersion: 0,
+                });
+                if (tx) break;
+              } catch (e) {
+                continue;
+              }
+            }
+            if (!tx) throw new Error("NOT_FOUND");
+            let found = false;
+            let val = 0;
+            const scan = (ins) =>
+              ins.forEach((i) => {
+                if (
+                  i.program === "system" &&
+                  i.parsed?.type === "transfer" &&
+                  i.parsed.info.destination === MERCHANT_WALLET
+                ) {
+                  found = true;
+                  val += i.parsed.info.lamports;
+                }
+              });
+            scan(tx.transaction.message.instructions);
+            if (tx.meta?.innerInstructions)
+              tx.meta.innerInstructions.forEach((i) => scan(i.instructions));
+            if (!found || val / 1e9 < minRequiredSol - 0.005)
+              throw new Error("INVALID_AMOUNT");
+            await setDoc(sigRef, {
+              user: currentUser,
+              usedAt: new Date(),
+              amount: val / 1e9,
+            });
+            await updateDoc(doc(db, "users", currentUser), { paid: true });
+            btn.innerHTML = "✅ OK!";
+            btn.classList.replace("btn-accent", "bg-green-600");
+            setTimeout(() => {
+              UI.closeModal("paymentModal");
+              Dashboard.showPremium();
+            }, 2000);
+          } catch (e) {
+            btn.disabled = false;
+            btn.innerHTML = "PRÜFEN";
+            errBox.classList.remove("hidden");
+            let msg = "Fehler.";
+            if (e.message === "ALREADY_USED") msg = "Signatur benutzt!";
+            if (e.message === "NOT_FOUND") msg = "TxID nicht gefunden.";
+            if (e.message === "INVALID_AMOUNT") msg = "Falscher Betrag.";
+            document.getElementById("verifyErrorText").innerText = msg;
+          }
+        },
+      };
+    </script>
+  </body>
+</html>
